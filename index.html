@@ -541,6 +541,12 @@
       #sound[aria-pressed="false"] .waves {
         display: none;
       }
+      #tilt[hidden] { display: none; }
+      #tilt { font-size: 12px; }
+      @media (max-width: 960px) and (min-height: 650px) {
+        #scene-controls { flex-direction: column; }
+      }
+      #tilt[aria-pressed="true"],
       #sound[aria-pressed="true"] {
         border-color: var(--accent);
         background: color-mix(in srgb, var(--accent) 14%, var(--glass));
@@ -753,6 +759,7 @@
           <path class="waves" d="M16 9Q19 12 16 15M19 5Q25 12 19 19" />
         </svg>
       </button>
+      <button id="tilt" type="button" hidden aria-label="Tilt" aria-pressed="false">Tilt</button>
     </div>
     <main>
       <header>
@@ -880,12 +887,27 @@
       };
       const masterLevel = 0.32;
       let noise, session = 0;
+      // Request media routing only for an explicit opt-in. Restore it on mute or hide.
+      let previousType;
+      function playbackMode(active) {
+        try {
+          const route = navigator.audioSession;
+          if (!route) return;
+          if (active && previousType === undefined) {
+            previousType = route.type;
+            route.type = "playback";
+          } else if (!active && previousType !== undefined) {
+            route.type = previousType;
+            previousType = undefined;
+          }
+        } catch { /* Web Audio still works without session selection. */ }
+      }
       function resumeSound() {
         const current = session;
         audio.resume().catch(() => {
           if (current !== session || !enabled || document.hidden || audio.state === "running") return;
           silence();
-          statusText.textContent = "Sound paused. Select Enable sound to retry.";
+          notifyScene("Sound paused. Tap the speaker to retry.");
         });
       }
       function schedule(source, gain, start, duration) {
@@ -967,6 +989,7 @@
         quiet();
       }
       function quiet() {
+        playbackMode(false);
         session++;
         if (!volume) return;
         volume.gain.setTargetAtTime(0, audio.currentTime, 0.006);
@@ -978,7 +1001,8 @@
       sound.onclick = () => {
         if (enabled) return silence();
         try {
-          if (!audio) {
+          playbackMode(true);
+          if (!audio || audio.state === "closed") {
             const Context = window.AudioContext || window.webkitAudioContext;
             audio = new Context();
             volume = audio.createGain();
@@ -1002,15 +1026,21 @@
           enabled = true;
           syncSound();
           play("on");
+          const attempt = session;
+          setTimeout(() => {
+            if (attempt !== session || !enabled || document.hidden || audio.state === "running") return;
+            silence();
+            notifyScene("Sound paused. Tap the speaker to retry.");
+          }, 1800);
         } catch {
-          sound.disabled = true;
           silence();
-          statusText.textContent = "Sound is unavailable in this browser.";
+          notifyScene("Sound unavailable. Tap the speaker to retry.");
         }
       };
       function syncAudio() {
         if (!enabled) return;
         if (document.hidden) return quiet();
+        playbackMode(true);
         resumeSound();
         volume.gain.cancelScheduledValues(audio.currentTime);
         volume.gain.setTargetAtTime(masterLevel, audio.currentTime, 0.012);
@@ -1621,10 +1651,12 @@
       const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
       const canTilt = () => coarse.matches && !fine.matches && !paused;
       const Orientation = window.DeviceOrientationEvent;
-      let asked = false,
-        granted = !!Orientation && !Orientation.requestPermission;
+      const tiltButton = document.querySelector("#tilt");
+      let granted = !!Orientation && !Orientation.requestPermission;
+      let sensorTimer;
       function orient(e) {
         if (!canTilt() || !granted || !Number.isFinite(e.gamma) || !Number.isFinite(e.beta)) return;
+        clearTimeout(sensorTimer);
         tilt.tx = clamp(e.gamma * 0.38, -10, 10);
         tilt.ty = clamp(e.beta * 0.26, -10, 10);
       }
@@ -1634,23 +1666,40 @@
         syncTiltListener();
       }
       function syncTiltListener() {
+        clearTimeout(sensorTimer);
         removeEventListener("deviceorientation", orient);
+        tiltButton.hidden = !coarse.matches || fine.matches;
+        tiltButton.setAttribute("aria-pressed", canTilt() && granted);
         if (canTilt() && granted) addEventListener("deviceorientation", orient);
       }
-      async function enableTilt() {
-        if (!canTilt() || asked || typeof Orientation?.requestPermission !== "function") return;
-        asked = true;
-        try {
-          granted = (await Orientation.requestPermission()) === "granted";
-          syncTiltListener();
-        } catch {
-          /* Leave the illustration stationary when unavailable. */
+      // Call requestPermission directly from a tap, separate from the speaker gesture.
+      tiltButton.onclick = async () => {
+        if (paused) return notifyScene("Tilt is off while Reduce Motion is on.");
+        if (!window.isSecureContext) return notifyScene("Open this page over HTTPS for tilt.");
+        if (!Orientation) return notifyScene("Motion sensors unavailable in this browser.");
+        if (granted) {
+          granted = false;
+          clearTilt();
+          return notifyScene("Tilt off");
         }
-      }
-      // Reserve the speaker gesture for Web Audio. Ask for tilt on a later tap.
-      addEventListener("click", (event) => {
-        if (event.isTrusted && !sound.contains(event.target)) enableTilt();
-      }, { capture: true });
+        tiltButton.disabled = true;
+        try {
+          granted = !Orientation.requestPermission || (await Orientation.requestPermission()) === "granted";
+        } catch {
+          granted = false;
+        } finally {
+          tiltButton.disabled = false;
+        }
+        syncTiltListener();
+        if (!granted) return notifyScene("Tilt blocked. Check motion access in Safari settings, then tap Tilt again.");
+        if (!canTilt()) return;
+        notifyScene("Tilt on · Move your phone gently");
+        sensorTimer = setTimeout(() => {
+          granted = false;
+          clearTilt();
+          notifyScene("No motion data. Check sensor access and tap Tilt again.");
+        }, 3500);
+      };
       // A touch release can resume interrupted iOS audio when pointerdown could not.
       addEventListener("touchend", (event) => {
         if (event.isTrusted && enabled && !document.hidden && !sound.contains(event.target) &&
@@ -2211,6 +2260,13 @@
         }
       }
       const hint = document.querySelector("#scene-hint");
+      let hintTimer;
+      function notifyScene(message) {
+        clearTimeout(hintTimer);
+        statusText.textContent = hint.textContent = message;
+        hint.classList.remove("dismissed");
+        hintTimer = setTimeout(() => hint.classList.add("dismissed"), 5000);
+      }
       addEventListener("pointerdown", (e) => {
         if (card.contains(e.target) || sceneControls.contains(e.target)) return;
         hint.classList.add("dismissed");
