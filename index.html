@@ -1,0 +1,2328 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Om Sawkare · Software Engineer</title>
+    <script>
+      const root = document.documentElement;
+      const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+      root.toggleAttribute("data-paused", reduced.matches);
+      let theme = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+      try {
+        const saved = localStorage.getItem("avefold-theme");
+        if (saved === "light" || saved === "dark") theme = saved;
+      } catch {
+        /* Storage can be disabled for local files. */
+      }
+      root.dataset.theme = theme;
+    </script>
+    <style>
+      :root {
+        color-scheme: dark;
+        --sky: #211e49;
+        --horizon: #e39379;
+        --mist: #ffbb70;
+        --far: #815e80;
+        --rock: #494366;
+        --sunward: #886280;
+        --snow: #c79295;
+        --ridge: #30304e;
+        --wood: #1e2138;
+        --grass: #101829;
+        --blade: #30344a;
+        --lake: #343658;
+        --spark: #ffcb52;
+        --cloud: #9cc4db18;
+        --glass: #211e2be9;
+        --line: #d4efe83b;
+        --ink: #faf6f0;
+        --soft: #c2d5d5;
+        --accent: #f59e0b;
+        --on: #231900;
+        --tag: #ffffff09;
+        --done: #ffe499;
+        --ease: 450ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      [data-theme="light"] {
+        color-scheme: light;
+        --sky: #56bbee;
+        --horizon: #ffdaaa;
+        --mist: #ffc485;
+        --far: #96b6b7;
+        --rock: #529498;
+        --sunward: #91bf9f;
+        --snow: #fff1cc;
+        --ridge: #438963;
+        --wood: #226044;
+        --grass: #123e38;
+        --blade: #468067;
+        --lake: #44b6c4;
+        --spark: #ffda78;
+        --cloud: #fffbdf99;
+        --glass: #fffef1e6;
+        --line: #173e343d;
+        --ink: #102f29;
+        --soft: #395650;
+        --accent: #116538;
+        --on: white;
+        --tag: #ffffff47;
+        --done: #15803d;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        display: grid;
+        place-items: center;
+        min-height: 100vh;
+        min-height: 100svh;
+        padding: 16px;
+        font:
+          16px/1.5 -apple-system,
+          BlinkMacSystemFont,
+          "Helvetica Neue",
+          Arial,
+          sans-serif;
+        color: var(--ink);
+      }
+      #world {
+        position: fixed;
+        inset: 0;
+        overflow: hidden;
+        pointer-events: none;
+      }
+      #foreground,
+      #scene,
+      canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+      }
+      #scene {
+        overflow: hidden;
+        background: var(--sky);
+      }
+      #scene svg {
+        display: block;
+      }
+      #foreground.probe path, #foreground.probe circle { pointer-events: visiblePainted; }
+      #foreground [fill],
+      #scene [fill],
+      #scene stop,
+      #stars,
+      #scene {
+        transition: fill var(--ease), stop-color var(--ease), background-color var(--ease), opacity var(--ease);
+      }
+      [data-paused] #world * {
+        animation-play-state: paused;
+        transition: none !important;
+      }
+      .orb {
+        position: absolute;
+        left: 60%;
+        top: 14%;
+        width: clamp(54px, 6vw, 100px);
+        aspect-ratio: 1;
+        border-radius: 50%;
+        background: #fff8c9;
+        box-shadow:
+          0 0 40px #fff3a7,
+          0 0 110px 38px #ffe19788;
+        offset-rotate: 0deg;
+        offset-path: path("M0 0 Q85 48 110 420");
+        offset-distance: 100%;
+        opacity: 0;
+      }
+      #scene .orb {
+        transition:
+          offset-distance var(--ease),
+          opacity var(--ease);
+      }
+      #moon {
+        left: 59%;
+        background: #fff9da;
+        filter: drop-shadow(0 0 14px #ffefaf);
+        box-shadow: none;
+        mask-image: radial-gradient(circle at 68% 30%, transparent 46%, black 47%);
+        offset-path: path("M0 0 Q-85 48 -110 420");
+      }
+      [data-theme="light"] #sun,
+      [data-theme="dark"] #moon {
+        opacity: 1;
+        offset-distance: 0%;
+      }
+      [data-theme="light"] #stars {
+        opacity: 0;
+      }
+      .cloud {
+        animation: drift 55s ease-in-out infinite alternate;
+      }
+      .star {
+        animation: blink 4s ease-in-out infinite alternate;
+      }
+      @keyframes drift {
+        to {
+          transform: translateX(65px);
+        }
+      }
+      @keyframes blink {
+        to {
+          opacity: 0.22;
+        }
+      }
+      main {
+        position: relative;
+        width: min(100%, 534px);
+        min-width: 0;
+        padding: 38px;
+        border: 1px solid #ffffff54;
+        border-radius: 30px;
+        /* Keep text legible against either scene palette, even during the switch. */
+        --surface: #131425bf;
+        --solid: #211e2b;
+        --soft: #e3eeec;
+        --availability: #ffdb89;
+        --capsule: #16152344;
+        isolation: isolate;
+        background: var(--solid);
+        box-shadow:
+          0 20px 52px -10px #06162750,
+          0 3px 7px #06162722,
+          inset 1px 2px 2px #ffffff55,
+          inset -1px -2px 3px #ffffff29,
+          inset 0 -6px 14px #07172919;
+      }
+      [data-theme="light"] main {
+        --surface: #fffef3bf;
+        --solid: #fffef1;
+        --soft: #223f39;
+        --availability: #0a542f;
+        --capsule: #ffffff48;
+        border-color: #ffffffaf;
+      }
+      @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+        main {
+          background-color: var(--surface);
+          -webkit-backdrop-filter: blur(9px) saturate(130%);
+          backdrop-filter: blur(9px) saturate(130%);
+        }
+      }
+      /* Keep the optical edge outside the text and controls. */
+      main::before, main::after {
+        content: "";
+        position: absolute;
+        inset: -1px;
+        pointer-events: none;
+        border-radius: inherit;
+        z-index: -1;
+      }
+      main::before {
+        padding: 2px;
+        background: linear-gradient(135deg, #ffffffb3 2%, #fff1 27%, #fff6 49%, transparent 68%, #fffd 97%);
+        -webkit-mask: linear-gradient(black 0 0) content-box, linear-gradient(black 0 0);
+        -webkit-mask-composite: xor;
+        mask-composite: exclude;
+      }
+      main::after {
+        background: radial-gradient(185px at var(--x,-250px) var(--y,-250px), #ffffff13, transparent);
+        border: 2px solid #ffffff80;
+        mask-image: radial-gradient(200px at var(--x,-250px) var(--y,-250px), black, transparent);
+      }
+      #toggle {
+        background-color: var(--capsule);
+        box-shadow: inset 0 1px 1px #ffffff78, inset 0 -1px 2px #17203220, 0 2px 6px #0a162614;
+      }
+      #toggle span {
+        width: 36px;
+        text-align: center;
+      }
+      #copy {
+        box-shadow: inset 0 2px 2px #ffffff42, inset 0 -2px 3px #35190326, 0 4px 10px #0d24251c;
+      }
+      main button:hover { border-color: currentColor; }
+      @media (prefers-reduced-motion: no-preference) {
+        main button { transition: transform 160ms ease-out; }
+        main button:active { transform: scale(.96); }
+      }
+      @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+        main { background-color: var(--solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+        main::before, main::after { display:none; }
+      }
+      header,
+      footer,
+      ul,
+      button,
+      .eyebrow {
+        display: flex;
+        align-items: center;
+      }
+      header,
+      footer {
+        justify-content: space-between;
+      }
+      .eyebrow {
+        color: var(--availability);
+        font-size: 14px;
+        font-weight: 600;
+        gap: 10px;
+      }
+      .eyebrow::before {
+        content: "";
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: currentColor;
+        box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 12%, transparent);
+      }
+      button {
+        border: 1px solid var(--line);
+        border-radius: 50px;
+        background: var(--tag);
+      }
+      button {
+        color: var(--ink);
+        font: inherit;
+        font-size: 14px;
+        font-weight: 600;
+        justify-content: center;
+        gap: 8px;
+        height: 44px;
+        cursor: pointer;
+        width: 98px;
+      }
+      button:hover {
+        box-shadow: 0 0 0 2px var(--line);
+      }
+      a:focus-visible,
+      button:focus-visible {
+        outline: 3px solid var(--accent);
+        outline-offset: 4px;
+      }
+      button svg {
+        width: 18px;
+        height: 18px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      [data-theme="light"] .night,
+      [data-theme="dark"] .day,
+      #copy:not([data-state="done"]) .check,
+      #copy[data-state="done"] .duplicate {
+        display: none;
+      }
+      h1 {
+        font:
+          500 clamp(40px, 12vw, 68px)/1.04 "Iowan Old Style",
+          "Palatino Linotype",
+          Georgia,
+          serif;
+        letter-spacing: -0.049em;
+        margin: 32px 0 4px;
+        line-height: 1.12;
+      }
+      p {
+        margin: 0;
+        color: var(--soft);
+        font-size: clamp(14px, 4.2vw, 19px);
+      }
+      ul {
+        list-style: none;
+        padding: 0;
+        margin: 23px 0 32px;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      footer {
+        border-top: 1px solid var(--line);
+        padding-top: 24px;
+        gap: 8px;
+      }
+      #email {
+        user-select: all;
+        font-weight: 500;
+      }
+      #copy {
+        width: 146px;
+        height: 46px;
+        background: var(--accent);
+        color: var(--on);
+        border-color: var(--accent);
+      }
+      #copy[data-state="done"] {
+        background: var(--done);
+        border-color: var(--ink);
+      }
+      #copy span {
+        width: 76px;
+        text-align: center;
+      }
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+      @media (max-width: 500px) {
+        main {
+          padding: 24px;
+          border-radius: 24px;
+        }
+        h1 {
+          margin-top: 24px;
+        }
+        ul {
+          margin: 20px 0 26px;
+        }
+        .orb {
+          top: 11%;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        main::after,
+        #scene-hint {
+          display: none;
+        }
+      }
+
+      :root {
+        --leaf: #9d2f30;
+        --lit: #ed6d32;
+        --shade: #592438;
+        --log: #733d38;
+        --plank: #452736;
+        --roof: #242239;
+        --trim: #b4643e;
+        --pane: #ffbc4b;
+        --lamp: #fff4ae;
+        --stone: #615061;
+        --shore: #282338;
+        --deep: #191e38;
+      }
+      [data-theme="light"] {
+        --leaf: #559e39;
+        --lit: #b4d94c;
+        --shade: #226435;
+        --log: #cb7f41;
+        --plank: #894936;
+        --roof: #39484a;
+        --trim: #ffbd6d;
+        --pane: #ffebac;
+        --lamp: #b67446;
+        --stone: #93897a;
+        --shore: #67943e;
+        --deep: #267e92;
+      }
+      .intro {
+        font-size: 16px;
+        margin-top: 14px;
+      }
+      h1 + p {
+        color: var(--ink);
+        font-weight: 500;
+      }
+      @media (min-width: 961px) {
+        main {
+          justify-self: start;
+          margin-left: calc(clamp(36px, 5.5vw, 80px) - 16px);
+        }
+        #moon, #sun { left: 45%; top: 10%; }
+      }
+      @media (max-width: 960px) {
+        main {
+          right: 0;
+          bottom: 7svh;
+        }
+        #moon,
+        .orb {
+          left: 24%;
+          top: 8%;
+        }
+      }
+      @media (max-width: 500px) {
+        main {
+          padding: 20px;
+        }
+        .eyebrow {
+          font-size: 12px;
+          gap: 7px;
+        }
+        #toggle {
+          width: 83px;
+        }
+        h1 {
+          margin: 14px 0 3px;
+        }
+        .intro {
+          font-size: 14px;
+          margin-top: 10px;
+        }
+        ul {
+          margin: 14px 0 18px;
+        }
+        footer {
+          align-items: start;
+          padding-top: 14px;
+        }
+      }
+      @media (max-width: 500px) and (max-height: 740px) {
+        main {
+          bottom: min(9svh, max(0px, 50svh - 201px));
+          padding: 15px;
+        }
+        .orb,
+        #moon {
+          top: 6%;
+          width: 40px;
+        }
+        h1 {
+          font-size: 37px;
+          margin-top: 8px;
+        }
+        ul {
+          margin: 10px 0;
+        }
+        footer {
+          padding-top: 10px;
+        }
+      }
+      @media (max-width: 350px) {
+        .eyebrow {
+          max-width: 110px;
+        }
+      }
+      @media (max-height: 560px) and (max-width: 500px),
+             (max-height: 650px) and (500px < width <= 1220px) {
+        body {
+          padding-top: 76px;
+        }
+        main {
+          bottom: 0;
+        }
+        body #scene-controls {
+          position: absolute;
+          top: 14px;
+          left: 16px;
+        }
+        #scene-hint {
+          display: none;
+        }
+      }
+      @media (max-height: 560px) {
+        main {
+          bottom: 0;
+        }
+      }
+      #scene-controls {
+        z-index: 2;
+        position: fixed;
+        top: clamp(16px, 3vw, 36px);
+        left: clamp(16px, 3vw, 36px);
+        display: flex;
+        gap: 8px;
+      }
+      #scene-controls > button {
+        width: 44px;
+        background: var(--glass);
+        box-shadow: 0 3px 14px #1112;
+      }
+      #scene-controls > button:focus-visible {
+        outline-color: var(--ink);
+        outline-offset: -5px;
+      }
+      #sound[aria-pressed="true"] .mute,
+      #sound[aria-pressed="false"] .waves {
+        display: none;
+      }
+      #sound[aria-pressed="true"] {
+        border-color: var(--accent);
+        background: color-mix(in srgb, var(--accent) 14%, var(--glass));
+        color: var(--accent);
+      }
+      [data-tip] { position: relative; }
+      [data-tip]::after {
+        content: attr(data-tip);
+        position: absolute;
+        z-index: 3;
+        top: calc(100% + 5px);
+        right: 0;
+        width: max-content;
+        padding: 5px 9px;
+        font: 600 12px/1.35 -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+        color: var(--solid, #211e2b);
+        background: var(--ink);
+        border-radius: 8px;
+        box-shadow: 0 2px 8px #0002;
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+      #sound::after { left: 0; right: auto; color: var(--sky); }
+      [data-theme="light"] #sound::after { color: #fffef1; }
+      [data-tip]:focus-visible::after { visibility: visible; opacity: 1; }
+      @media (hover: hover) {
+        [data-tip]:hover::after { visibility: visible; opacity: 1; }
+      }
+      #local-time {
+        position: absolute;
+        left: max(60%, calc(5.5vw + 552px + 1.36em));
+        top: 27%;
+        transform: translate(-50%, -50%);
+        pointer-events: none;
+        color: #fff2d7ca;
+        text-shadow: 0 0 .24em #ffdda833;
+        font: 750 clamp(92px, 11.5vw, 160px)/.9 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: -.04em;
+        white-space: nowrap;
+      }
+      [data-theme="light"] #local-time {
+        color: #ffffffd9;
+        text-shadow: 0 0 .2em #ffffff45;
+      }
+      @media (max-width: 960px) {
+        #local-time { left: 50%; top: 12%; font-size: clamp(64px, 19vw, 108px); }
+      }
+      #key-legend { display: none; }
+      @media (pointer: fine) and (min-width: 961px) {
+        #key-legend {
+          position: fixed;
+          bottom: 18px;
+          right: 20px;
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          padding: 6px 11px;
+          border: 1px solid var(--line);
+          border-radius: 24px;
+          background: var(--glass);
+          -webkit-backdrop-filter: blur(9px);
+          backdrop-filter: blur(9px);
+          font-size: 12px;
+          pointer-events: none;
+        }
+        #key-legend kbd {
+          font: inherit;
+          font-weight: 600;
+          padding: 0 5px;
+          border: 1px solid var(--line);
+          border-radius: 5px;
+          background: var(--tag);
+        }
+      }
+      .eyebrow::before, #toggle { flex-shrink: 0; }
+      .skills { margin-bottom: 0; }
+      .skills button {
+        width: auto;
+        padding: 0 13px;
+        font-weight: 500;
+        height: 34px;
+      }
+      .skills button:hover { background: var(--capsule); border-color: var(--ink); }
+      .skills button[aria-expanded="true"] {
+        background: var(--ink);
+        color: var(--solid);
+        border-color: var(--ink);
+      }
+      #skill-note {
+        display: grid;
+        grid-template-rows: 0fr;
+        opacity: 0;
+        margin-bottom: 31px;
+        font-size: 15px;
+        line-height: 1.45;
+      }
+      #skill-note[aria-hidden="false"] { grid-template-rows: 1fr; opacity: 1; }
+      #skill-note > div { overflow: hidden; min-height: 0; }
+      #skill-note a {
+        color: var(--ink);
+        font-weight: 600;
+        text-underline-offset: 3px;
+        text-decoration-thickness: 1px;
+      }
+      #skill-note a:is(:hover, :focus-visible) { color: var(--availability); }
+      #skill-note a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+      #skill-note p {
+        font-size: inherit;
+        color: var(--ink);
+        margin-top: 13px;
+        padding: 10px 13px;
+        border-radius: 13px;
+        background: var(--capsule);
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        [data-tip]::after { transition: opacity 90ms ease-out; }
+        #skill-note { transition: grid-template-rows 230ms ease-out, opacity 160ms ease-out; }
+        #skill-note p { animation: reveal 180ms ease-out; }
+        @keyframes reveal { from { opacity: 0; } }
+      }
+      @media (max-width: 535px) {
+        .skills button { font-size: 13px; padding: 0 10px; }
+        #skill-note { margin-bottom: 16px; font-size: 14px; }
+      }
+      @media (max-width: 350px) {
+        .skills { gap: 5px; }
+        .skills button { padding: 0 7px; }
+      }
+      #scene-hint {
+        position: fixed;
+        bottom: max(12px, env(safe-area-inset-bottom));
+        left: 50%;
+        transform: translateX(-50%);
+        width: max-content;
+        max-width: calc(100% - 32px);
+        padding: 5px 12px;
+        border: 1px solid var(--line);
+        border-radius: 24px;
+        background: var(--glass);
+        font-size: 12px;
+        text-align: center;
+        pointer-events: none;
+      }
+      #scene-hint.dismissed {
+        opacity: 0;
+        visibility: hidden;
+        transition: opacity 280ms ease-out, visibility 0s 280ms;
+      }
+      @media (max-width: 500px) {
+        #moon,
+        .orb {
+          left: 25%; top: 5%; width: 42px;
+        }
+      }
+      .profiles {
+        display: flex;
+      }
+      .profiles a {
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        color: var(--soft);
+        border-radius: 50%;
+      }
+      .profiles svg {
+        width: 20px;
+        height: 20px;
+        fill: currentColor;
+      }
+      .profiles a:hover {
+        color: var(--accent);
+        background: var(--tag);
+      }
+      @media (max-width: 535px) {
+        footer {
+          display: grid;
+          grid-template-columns: 1fr auto;
+        }
+        #email {
+          grid-column: 1/-1;
+        }
+        #copy {
+          grid-row: 2;
+          width: 100%;
+        }
+        .profiles {
+          grid-column: 2;
+          grid-row: 2;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="world" aria-hidden="true">
+      <div id="scene" aria-hidden="true">
+        <div id="sun" class="orb"></div>
+        <div id="moon" class="orb"></div>
+        <time id="local-time" aria-hidden="true"></time>
+      </div>
+      <canvas aria-hidden="true"></canvas><svg id="foreground" aria-hidden="true"></svg>
+    </div>
+    <div id="scene-controls" role="group" aria-label="Scene controls">
+      <button id="sound" type="button" aria-label="Enable sound" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 9H7L12 5V19L7 15H3Z" />
+          <path class="mute" d="M16 10L21 15M21 10L16 15" />
+          <path class="waves" d="M16 9Q19 12 16 15M19 5Q25 12 19 19" />
+        </svg>
+      </button>
+    </div>
+    <main>
+      <header>
+        <span class="eyebrow">Open to SDE · Bengaluru</span>
+        <button id="toggle" type="button" aria-label="Night theme">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <g class="day">
+              <circle cx="12" cy="12" r="4" />
+              <path
+                d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"
+              />
+            </g>
+            <path class="night" d="M21 14A9.2 9.2 0 0 1 10 3a9.2 9.2 0 1 0 11 11Z" />
+          </svg>
+          <span class="day">Day</span><span class="night">Night</span>
+        </button>
+      </header>
+      <h1>Om Sawkare</h1>
+      <p>Software Engineer · AI &amp; Backend</p>
+      <p class="intro">I build software that makes complex things feel simple.</p>
+      <ul class="skills" aria-label="Skills">
+        <li><button type="button" aria-expanded="false" aria-controls="skill-note" data-note="Built Veyra’s automated web-investigation pipeline and real-time YOLOv8 computer vision models.">Python</button></li>
+        <li><button type="button" aria-expanded="false" aria-controls="skill-note" data-note="Built a macOS-inspired interactive developer portfolio and full-stack React &amp; Next.js interfaces.">TypeScript</button></li>
+        <li><button type="button" aria-expanded="false" aria-controls="skill-note" data-note="Engineered async REST APIs for Veyra and cloud-native task services. The task API uses SQLite locally and targets PostgreSQL for migration.">FastAPI</button></li>
+      </ul>
+      <div id="skill-note" aria-hidden="true" inert><div aria-live="polite"></div></div>
+      <footer>
+        <span id="email">sawkare.om@gmail.com</span>
+        <button type="button" id="copy" data-tip="Copy email (C)" data-state="idle">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <g class="duplicate">
+              <rect x="8" y="8" width="13" height="13" rx="3" />
+              <path d="M15 5a2 2 0 0 0-2-2H6a3 3 0 0 0-3 3v7a2 2 0 0 0 2 2" />
+            </g>
+            <path class="check" d="m4 12 5 5L20 6" />
+          </svg>
+          <span>Copy email</span>
+        </button>
+        <nav class="profiles" aria-label="Profiles">
+          <a
+            href="https://github.com/OMIZOOMI"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="GitHub" data-tip="GitHub"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M12 .8a11.5 11.5 0 0 0-3.64 22.4c.58.1.79-.25.79-.56v-2.15c-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.04-.72.08-.7.08-.7 1.16.08 1.76 1.19 1.76 1.19 1.03 1.76 2.69 1.25 3.35.95.1-.74.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.69 0-1.26.45-2.29 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.16 1.18a11 11 0 0 1 5.76 0c2.19-1.49 3.16-1.18 3.16-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.09 0 4.42-2.69 5.4-5.25 5.69.41.35.78 1.06.78 2.14v3.16c0 .31.21.67.79.56A11.5 11.5 0 0 0 12 .8Z"
+              /></svg
+          ></a>
+          <a
+            href="https://linkedin.com/in/om-sawkare"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="LinkedIn" data-tip="LinkedIn"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                fill-rule="evenodd"
+                d="M3 1H21Q23 1 23 3V21Q23 23 21 23H3Q1 23 1 21V3Q1 1 3 1ZM6 4a2 2 0 1 0 0 4 2 2 0 1 0 0-4ZM4.3 9.5V20H7.7V9.5ZM10 9.5V20H13.3V14.4C13.3 11.3 17 11.2 17 14.4V20H20.3V13.5C20.3 8.5 15.2 8.1 13.2 10.9V9.5Z"
+              /></svg
+          ></a>
+        </nav>
+      </footer>
+      <span class="sr-only" aria-live="polite"></span>
+    </main>
+    <aside id="key-legend"><kbd>T</kbd> Theme · <kbd>C</kbd> Copy · <kbd>M</kbd> Sound</aside>
+    <div id="scene-hint">Tap the water, cabin, or tree to explore</div>
+    <script>
+      const sceneControls = document.querySelector("#scene-controls");
+      const sound = document.querySelector("#sound");
+      const toggle = document.querySelector("#toggle");
+      const copy = document.querySelector("#copy");
+      const statusText = document.querySelector(".sr-only");
+      const shortcutButtons = { t: toggle, c: copy, m: sound };
+      for (const [key, button] of Object.entries(shortcutButtons)) {
+        button.setAttribute("aria-keyshortcuts", key.toUpperCase());
+      }
+      let audio,
+        volume,
+        enabled = false;
+      const voices = new Set();
+      // Start frequency, end frequency, duration and delay in seconds.
+      const cues = {
+        on: [
+          [440, 554, 0.23, 0],
+          [659, 659, 0.32, 0.09],
+        ],
+        day: [
+          [524, 660, 0.32, 0],
+          [784, 784, 0.38, 0.12],
+        ],
+        dusk: [
+          [494, 440, 0.32, 0],
+          [330, 330, 0.52, 0.12],
+        ],
+        copied: [
+          [660, 660, 0.14, 0],
+          [880, 880, 0.2, 0.065],
+        ],
+        water: [
+          [315, 810, 0.125, 0],
+          [450, 1100, 0.095, 0.082],
+          [220, 390, 0.19, 0.046],
+        ],
+        cabin: [
+          [392, 392, 0.62, 0],
+          [587, 587, 0.67, 0.09],
+          [784, 784, 0.68, 0.18],
+        ],
+        duck: [
+          [315, 222, 0.17, 0],
+          [292, 193, 0.145, 0.215],
+        ],
+        bird: [
+          [1800, 2850, 0.13, 0],
+          [2180, 3200, 0.1, 0.16],
+          [2980, 1900, 0.14, 0.25],
+        ],
+        firefly: [
+          [1047, 1047, 0.62, 0],
+          [1568, 1568, 0.64, 0.11],
+          [2093, 2093, 0.48, 0.19],
+        ],
+      };
+      const masterLevel = 0.32;
+      let noise, session = 0;
+      function resumeSound() {
+        const current = session;
+        audio.resume().catch(() => {
+          if (current !== session || !enabled || document.hidden || audio.state === "running") return;
+          silence();
+          statusText.textContent = "Sound paused. Select Enable sound to retry.";
+        });
+      }
+      function schedule(source, gain, start, duration) {
+        gain.connect(volume);
+        voices.add(source);
+        source.onended = () => {
+          voices.delete(source);
+          source.disconnect();
+          gain.disconnect();
+        };
+        source.start(start);
+        source.stop(start + duration + 0.01);
+      }
+      function rustle(bush) {
+        if (!enabled || document.hidden || voices.size >= 6) return;
+        if (audio.state !== "running") resumeSound();
+        if (!noise) {
+          noise = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
+          const samples = noise.getChannelData(0);
+          for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+        }
+        const source = audio.createBufferSource();
+        source.buffer = noise;
+        source.playbackRate.value = bush ? 0.83 : 1;
+        const filter = audio.createBiquadFilter();
+        filter.type = "bandpass";
+        filter.Q.value = 1.25;
+        const gain = audio.createGain();
+        const start = audio.currentTime + 0.015;
+        const duration = bush ? 0.72 : 0.58;
+        filter.frequency.setValueAtTime(900, start);
+        filter.frequency.exponentialRampToValueAtTime(bush ? 1750 : 2200, start + duration * 0.4);
+        filter.frequency.exponentialRampToValueAtTime(1100, start + duration);
+        gain.gain.setValueAtTime(0, start);
+        for (const [at, level] of [[0.16, 0.42], [0.39, 0.09], [0.56, 0.32], [1, 0]]) {
+          gain.gain.linearRampToValueAtTime(level, start + duration * at);
+        }
+        source.connect(filter).connect(gain);
+        schedule(source, gain, start, duration);
+      }
+      function play(key) {
+        if (!enabled || document.hidden || voices.size + cues[key].length > 6) return;
+        if (key !== "on" && audio.state !== "running") resumeSound();
+        const base = audio.currentTime + 0.015;
+        for (const [from, to, duration, delay] of cues[key]) {
+          const osc = audio.createOscillator(),
+            gain = audio.createGain(),
+            start = base + delay;
+          osc.type = key === "duck" ? "sawtooth" : "sine";
+          osc.frequency.setValueAtTime(from, start);
+          osc.frequency.exponentialRampToValueAtTime(to, start + duration);
+          gain.gain.setValueAtTime(0, start);
+          gain.gain.linearRampToValueAtTime(
+            key === "duck" ? 0.78 : from > 1500 ? 0.19 : 0.5,
+            start + 0.014,
+          );
+          if (key === "duck") gain.gain.linearRampToValueAtTime(0.48, start + duration * 0.67);
+          gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+          if (key === "duck") {
+            const formant = audio.createBiquadFilter();
+            formant.type = "bandpass";
+            formant.Q.value = 3.4;
+            formant.frequency.setValueAtTime(delay ? 1090 : 1200, start);
+            formant.frequency.exponentialRampToValueAtTime(650, start + duration);
+            osc.connect(formant).connect(gain);
+          } else osc.connect(gain);
+          schedule(osc, gain, start, duration);
+        }
+      }
+      function syncSound() {
+        const action = sound.disabled ? "Sound unavailable" : enabled ? "Mute sound" : "Enable sound";
+        sound.setAttribute("aria-label", action);
+        sound.setAttribute("aria-pressed", enabled);
+        sound.dataset.tip = action + " (M)";
+      }
+      function silence() {
+        enabled = false;
+        syncSound();
+        quiet();
+      }
+      function quiet() {
+        session++;
+        if (!volume) return;
+        volume.gain.setTargetAtTime(0, audio.currentTime, 0.006);
+        for (const source of voices) {
+          try { source.stop(audio.currentTime + 0.035); } catch { /* Already ended. */ }
+        }
+        voices.clear();
+      }
+      sound.onclick = () => {
+        if (enabled) return silence();
+        try {
+          if (!audio) {
+            const Context = window.AudioContext || window.webkitAudioContext;
+            audio = new Context();
+            volume = audio.createGain();
+            const limiter = audio.createDynamicsCompressor();
+            limiter.threshold.value = -6;
+            limiter.knee.value = 3;
+            limiter.ratio.value = 16;
+            limiter.attack.value = 0.002;
+            limiter.release.value = 0.15;
+            volume.connect(limiter).connect(audio.destination);
+          }
+          // Keep unlock and scheduling in the original Safari user gesture.
+          resumeSound();
+          const unlock = audio.createBufferSource();
+          unlock.buffer = audio.createBuffer(1, 1, audio.sampleRate);
+          unlock.connect(volume);
+          unlock.start();
+          unlock.onended = () => unlock.disconnect();
+          volume.gain.cancelScheduledValues(audio.currentTime);
+          volume.gain.setValueAtTime(masterLevel, audio.currentTime);
+          enabled = true;
+          syncSound();
+          play("on");
+        } catch {
+          sound.disabled = true;
+          silence();
+          statusText.textContent = "Sound is unavailable in this browser.";
+        }
+      };
+      function syncAudio() {
+        if (!enabled) return;
+        if (document.hidden) return quiet();
+        resumeSound();
+        volume.gain.cancelScheduledValues(audio.currentTime);
+        volume.gain.setTargetAtTime(masterLevel, audio.currentTime, 0.012);
+      }
+      document.addEventListener("visibilitychange", syncAudio);
+      addEventListener("pagehide", quiet);
+      addEventListener("pageshow", syncAudio);
+      const night = () => root.dataset.theme === "dark";
+      function syncToggle() {
+        toggle.setAttribute("aria-label", night() ? "Night theme" : "Day theme");
+        toggle.setAttribute("aria-pressed", night());
+        toggle.dataset.tip = night() ? "Switch to Day (T)" : "Switch to Night (T)";
+      }
+      toggle.onclick = () => {
+        root.dataset.theme = night() ? "light" : "dark";
+        syncToggle();
+        statusText.textContent = night() ? "Switched to Night theme" : "Switched to Day theme";
+        play(night() ? "dusk" : "day");
+        if (paused) paint(0);
+        else transitionUntil = performance.now() + 480;
+        try {
+          localStorage.setItem("avefold-theme", root.dataset.theme);
+        } catch {}
+      };
+      const label = copy.querySelector("span");
+      const email = document.querySelector("#email").textContent;
+      let reset;
+      async function copyEmail() {
+        try {
+          await navigator.clipboard.writeText(email);
+          return true;
+        } catch {
+          const field = document.createElement("textarea");
+          field.value = email;
+          field.readOnly = true;
+          field.style.cssText = "position:fixed;top:0;opacity:0";
+          document.body.append(field);
+          try {
+            field.select();
+            return document.execCommand("copy");
+          } catch {
+            return false;
+          } finally {
+            field.remove();
+            copy.focus({ preventScroll: true });
+          }
+        }
+      }
+      copy.onclick = async () => {
+        const success = await copyEmail();
+        if (success) play("copied");
+        clearTimeout(reset);
+        copy.dataset.state = success ? "done" : "error";
+        label.textContent = success ? "Copied" : "Copy failed";
+        const message = success
+          ? "Email copied"
+          : "Copy failed. Select the email address to copy it manually.";
+        statusText.textContent = message;
+        reset = setTimeout(() => {
+          copy.dataset.state = "idle";
+          label.textContent = "Copy email";
+          if (statusText.textContent === message) statusText.textContent = "";
+        }, 2000);
+      };
+
+      addEventListener("keydown", (event) => {
+        if (event.defaultPrevented || event.repeat || event.isComposing ||
+            event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+            event.key.length !== 1 ||
+            event.target.closest?.("input, textarea, select, [role=textbox]") || event.target.isContentEditable) return;
+        const button = shortcutButtons[event.key.toLowerCase()];
+        if (!button || button.disabled) return;
+        event.preventDefault();
+        button.click();
+      });
+
+      const foreground = document.querySelector("#foreground");
+      const scene = document.querySelector("#scene");
+      const card = document.querySelector("main");
+      const canvas = document.querySelector("canvas");
+      const ctx = canvas.getContext("2d");
+      let paused = reduced.matches;
+      let w, h, particles, seed;
+      function random() {
+        seed = (seed * 16807) % 2147483647;
+        return seed / 2147483647;
+      }
+      const path = (points, color) =>
+        '<path fill="var(--' + color + ')" d="M' + points.join(" L") + 'Z"/>';
+      const circle = (x, y, r) => '<circle cx="' + x + '" cy="' + y + '" r="' + r + '"/>';
+
+      // Subdivide the ridgeline, preserving the hand-placed summits.
+      function crags(a, b, roughness) {
+        if (b[0] - a[0] < 5) return [a];
+        const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + (random() - 0.5) * roughness];
+        return [...crags(a, mid, roughness * 0.62), ...crags(mid, b, roughness * 0.62)];
+      }
+      function pine(x, y, size) {
+        const lean = random() * 0.09 - 0.045;
+        let d = "M0 -100";
+        for (const sign of [1, -1]) {
+          const side = [];
+          for (let i = 0; i < 12; i++) {
+            const width = (4 + i * 1.35) * sign * (0.65 + random() * 0.5);
+            const level = -91 + i * 7;
+            side.push(
+              [width * 0.36, level - 6],
+              [width * 0.8, level],
+              [width, level + 4],
+              [width * 0.48, level + 1],
+            );
+          }
+          if (sign < 0) side.reverse();
+          d += "L" + side.join("L");
+          if (sign > 0) d += "L1 0H-1";
+        }
+        return (
+          '<path transform="translate(' +
+          x +
+          " " +
+          y +
+          ") scale(" +
+          size / 100 +
+          ") skewX(" +
+          lean * 57 +
+          ')" d="' +
+          d +
+          'Z"/>'
+        );
+      }
+      function landscape() {
+        seed = 47;
+        const mobile = w <= 960;
+        const bottom = [
+          [w + 36, h + 40],
+          [-36, h + 40],
+        ];
+        const points = (pairs) => pairs.map(([x, y]) => [x * w, y * h]);
+        function ridge(pairs, roughness) {
+          const anchors = points(pairs);
+          return anchors
+            .slice(1)
+            .flatMap((b, i) => crags(anchors[i], b, roughness))
+            .concat([anchors.at(-1)]);
+        }
+        let sky =
+          '<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="var(--sky)"/><stop offset=".34" stop-color="var(--horizon)"/><stop offset=".52" stop-color="var(--mist)"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#sky)"/>';
+        let stars = "",
+          clouds = "";
+        for (let i = 0; i < w / 15; i++) {
+          const x = random() * w,
+            y = random() * h * 0.53;
+          stars +=
+            '<g class="star" style="animation-delay:-' +
+            random() * 8 +
+            's">' +
+            circle(x, y, 0.45 + random() * 1.15) +
+            (i % 13 ? "" : '<path d="M' + x + " " + y + 'm-5 0 4-1 1-5 1 5 4 1-4 1-1 5-1-5Z"/>') +
+            "</g>";
+        }
+        for (let i = 0; i < 9; i++) {
+          const x = ((i % 3) * 0.37 + random() * 0.18 - 0.13) * w,
+            y = (0.07 + i * 0.039) * h;
+          clouds +=
+            '<g transform="translate(' +
+            x +
+            " " +
+            y +
+            ") scale(" +
+            (0.35 + random() * 0.75) * (mobile ? 0.56 : 1) +
+            ')"><path class="cloud" style="animation-delay:-' +
+            random() * 75 +
+            's" d="M-90 8Q-85 3-29 1Q-18-11 9-9C30-43 78-42 95-16Q120-20 140 0L211 6Q176 12-90 8M-54 18q62-6 119 0q-75 4-119 0"/></g>';
+        }
+        sky += '<g id="stars" fill="#fff9d3">' + stars + '</g><g fill="var(--cloud)">' + clouds + "</g>";
+        const far = ridge(
+          [
+            [-0.12, 0.4],
+            [0.08, 0.31],
+            [0.17, 0.4],
+            [0.28, 0.27],
+            [0.42, 0.41],
+            [0.61, 0.32],
+            [0.7, 0.42],
+            [0.89, 0.29],
+            [1.12, 0.44],
+          ],
+          68,
+        );
+        // Shape the distant crest around the clock, keeping its natural relief.
+        const clockCenter = time.offsetLeft;
+        const clockSize = parseFloat(getComputedStyle(time).fontSize);
+        for (const point of far) {
+          const distance = Math.abs(point[0] - clockCenter);
+          const weight = clamp((2.25 - distance / clockSize) / .94, 0, 1);
+          const crest = mobile ? (h * .106 + clockSize * .185) / .69 : h * .27 + clockSize * .185;
+          const relief = clockSize * .036 * Math.sin(point[0] / clockSize * 8);
+          point[1] += weight * (crest + relief - point[1] + (point[1] - h * .35) * .12);
+        }
+        let mountains = path([...far, ...bottom], "far");
+        const peaks = ridge(
+          [
+            [-0.12, 0.42],
+            [0.02, 0.38],
+            [0.065, 0.33],
+            [0.094, 0.34],
+            [0.134, 0.268],
+            [0.16, 0.286],
+            [0.185, 0.34],
+            [0.227, 0.37],
+            [0.32, 0.51],
+            [0.49, 0.59],
+            [0.64, 0.49],
+            [0.75, 0.395],
+            [0.79, 0.41],
+            [0.855, 0.318],
+            [0.89, 0.355],
+            [0.932, 0.337],
+            [1.12, 0.49],
+          ],
+          34,
+        );
+        mountains += path([...peaks, ...bottom], "rock");
+        // Broken snowfields and sunlit spurs follow each local crest.
+        for (let i = 1; i < peaks.length - 1; i++) {
+          const [x, y] = peaks[i],
+            [nx, ny] = peaks[i + 1];
+          if (y > h * 0.46) continue;
+          const drop = (0.48 - y / h) * h;
+          const dx = drop * (random() * 0.35 + 0.45) * (mobile ? 0.42 : 1);
+          if (ny > y || random() < 0.18) {
+            mountains += path(
+              [
+                [x, y],
+                [nx, ny],
+                [nx - dx * 0.22, ny + drop * 0.43],
+                [nx - dx * 0.12, ny + drop * 0.4],
+                [nx - dx, ny + drop],
+                [x - dx * 0.42, y + drop * 0.51],
+              ],
+              "sunward",
+            );
+          }
+          if (y < h * 0.365)
+            mountains += path(
+              [
+                [x, y],
+                [nx, ny],
+                [nx + random() * 8, ny + random() * 13],
+                [x - random() * (mobile ? 9 : 24), y + random() * drop * 0.33],
+              ],
+              "snow",
+            );
+        }
+        function forest(pairs, color, size) {
+          const line = ridge(pairs, 18);
+          let trees = "";
+          for (const [x, y] of line) {
+            trees += pine(x, y + 4, size * (0.21 + random() * 0.84));
+          }
+          return path([...line, ...bottom], color) + '<g fill="var(--' + color + ')">' + trees + "</g>";
+        }
+        if (mobile)
+          mountains = '<g transform="translate(0 ' + h * 0.014 + ') scale(1 .69)">' + mountains + "</g>";
+        water = h * (mobile ? 0.736 : 0.558);
+        bank = h * (mobile ? (h < 700 ? 0.89 : 0.86) : 0.652);
+        unit = Math.min(
+          (w * (mobile ? 0.54 : 0.286)) / 320,
+          (h * (mobile ? (h < 700 ? 0.145 : 0.18) : 0.31)) / 220,
+        );
+        cabinX = w * (mobile ? 0.45 : 0.635);
+        const base = bank - unit * 220;
+        let hills = forest(
+          [
+            [-0.15, 0.34],
+            [0.08, 0.42],
+            [0.23, 0.45],
+            [0.46, 0.55],
+            [0.64, 0.5],
+            [0.84, 0.39],
+            [1.15, 0.28],
+          ],
+          "ridge",
+          24,
+        );
+        hills += forest(
+          [
+            [-0.12, 0.4],
+            [0.1, 0.51],
+            [0.25, 0.54],
+            [0.47, 0.6],
+            [0.6, 0.55],
+            [0.84, 0.48],
+            [1.15, 0.39],
+          ],
+          "wood",
+          39,
+        );
+        if (mobile) {
+          hills = '<g transform="translate(0 ' + h * 0.19 + ')">' + hills + "</g>";
+          hills += forest(
+            [
+              [-0.12, 0.641],
+              [0.08, 0.683],
+              [0.15, 0.698],
+              [0.32, 0.722],
+              [0.49, 0.689],
+              [0.63, 0.67],
+              [1.1, 0.62],
+            ],
+            "ridge",
+            22,
+          );
+        }
+        hills += `<defs><linearGradient id="water" x2="0" y2="1"><stop stop-color="var(--lake)"/><stop offset="1" stop-color="var(--deep)"/></linearGradient>
+<radialGradient id="halo"><stop stop-color="var(--pane)" stop-opacity=".56"/><stop offset="1" stop-color="var(--pane)" stop-opacity="0"/></radialGradient></defs>
+<rect x="-30" y="${water}" width="${w + 60}" height="${h}" fill="url(#water)"/>`;
+        for (let i = 0; i < 110; i++) {
+          const x = random() * w,
+            y = water + random() * (h - water);
+          hills +=
+            '<ellipse fill="var(--snow)" opacity=".23" cx="' +
+            x +
+            '" cy="' +
+            y +
+            '" rx="' +
+            (random() * w * 0.027 + 2) +
+            '" ry=".7"/>';
+        }
+        let woods = `<g transform="translate(${cabinX} ${base}) scale(${unit})">
+<path fill="var(--wood)" d="M-38 209Q-6 184 41 175L307 133 750 113V213Z"/>
+<g fill="var(--wood)">${pine(27, 195, 118)}${pine(6, 202, 75)}${pine(290, 183, 152)}${pine(334, 193, 212)}</g>
+<path fill="var(--shore)" d="M-62 215Q-37 201 16 198L90 177H580V221L27 224Z"/>
+<path fill="var(--grass)" d="M-76 216Q-3 209 71 218L750 187V224Q501 226 452 232T372 229Q330 223 294 231Q148 235-76 216"/>
+<!-- Cedar siding and gable -->
+<path fill="var(--plank)" d="M48 193V104L119 32H266L293 109V193Z"/>
+<path fill="var(--log)" d="M48 193V104L119 32L192 106V193Z"/>
+<g stroke="#25172d" stroke-opacity=".39" stroke-width="2">${Array.from({ length: 10 }, (_, i) => '<path d="M49 ' + (109 + i * 9) + 'H292"/>').join("")}</g>
+<path fill="var(--roof)" d="M28 114L119 19H245L312 114H193L119 40L47 114Z"/>
+<path fill="none" stroke="#ffffff27" stroke-width="2" d="M137 25L213 110M159 25L232 110M181 25L251 110M203 25L271 110M225 25L290 110"/>
+<path fill="none" style="stroke:var(--trim);transition:stroke var(--ease)" stroke-width="6" d="M28 114L119 19L208 114M119 19H246L313 113"/>
+<path fill="var(--stone)" d="M207 56V6H231V56Z"/>
+<path fill="var(--roof)" d="M203 2H235V10H203ZM207 23H231V25H207ZM207 39H231V41H207ZM48 187H299V196H48Z"/>
+<circle cx="119" cy="75" r="14" fill="var(--plank)"/>
+<circle cx="119" cy="75" r="10" fill="var(--pane)"/>
+<path stroke="#442636" stroke-width="3" d="M109 75H129M119 65V85"/>
+<circle cx="117" cy="141" r="78" fill="url(#halo)"/>
+<rect x="68" y="103" width="102" height="72" fill="var(--plank)"/>
+<rect x="74" y="109" width="90" height="60" fill="var(--pane)"/>
+<path fill="#fff5aa" opacity=".45" d="M75 109H140L76 157Z"/>
+<path stroke="#482936" stroke-width="4" d="M102 107V171M136 107V171M74 130H164"/>
+<path fill="#402434" d="M113 169V165H120L125 153L117 143L109 147L112 136L118 135L122 140L129 153L124 165H130V169ZM77 162H96V169H77ZM143 158H157V169H143Z"/>
+<path fill="var(--lamp)" d="M108 147L119 142L117 150L108 151Z"/>
+<path fill="var(--roof)" d="M211 121H255V189H211Z"/>
+<path fill="var(--log)" d="M216 126H250V186H216Z"/>
+<rect x="221" y="130" width="24" height="22" fill="var(--pane)"/>
+<circle cx="244" cy="163" r="2.4" fill="#ffcd66"/>
+<path fill="var(--trim)" d="M204 190H262V195H204ZM196 198H268V203H196Z"/>
+<circle cx="273" cy="139" r="36" fill="url(#halo)"/>
+<path fill="var(--roof)" d="M264 130L273 120L282 130V149H264Z"/>
+<rect x="268" y="131" width="10" height="15" fill="var(--lamp)"/>
+<g fill="var(--stone)"><ellipse cx="215" cy="208" rx="20" ry="3"/><ellipse cx="172" cy="214" rx="17" ry="3"/><ellipse cx="139" cy="211" rx="12" ry="3"/>
+<path d="M-19 211L-14 194H-3L3 211Z M-27 179Q-15 176-9 165Q-4 177 10 179V183H-27Z"/></g>
+<circle cx="-9" cy="189" r="27" fill="url(#halo)"/>
+<rect x="-17" y="183" width="16" height="12" fill="var(--lamp)"/>
+<!-- Timber brackets, tiled eaves and a small writing desk -->
+<path fill="var(--plank)" d="M42 114H66V121H57V187H49V119ZM177 111H196V187H186V122L173 116ZM280 115H299V122H290V187H284Z"/>
+<path fill="none" stroke="#271d2b" stroke-width="3" d="M47 140L68 117M189 137L173 116M289 132L305 114M196 114H315"/>
+<path fill="none" stroke="#fcd697" stroke-opacity=".3" d="M132 35H254M148 53H267M165 71H280M182 89H294M197 105H307M220 10V23M213 25V39M225 39V54"/>
+<path fill="#412534" d="M138 139H160V154H151V160H156V162H141V160H148V154H138ZM72 164H165V169H72Z"/>
+<path fill="var(--roof)" d="M79 155H95L92 164H82Z"/>
+<path stroke="#423034" stroke-width="2" fill="none" d="M87 156Q87 143 79 135M88 154Q91 138 98 138M87 147L79 145"/>
+<g fill="#48333a"><ellipse cx="80" cy="137" rx="4" ry="2"/><ellipse cx="94" cy="140" rx="4" ry="2"/><ellipse cx="80" cy="146" rx="4" ry="2"/></g>
+<path fill="var(--roof)" d="M-24 199H7V202H-24ZM-19 183H-16V196H-19ZM-10 183H-8V196H-10ZM-2 183H1V196H-2Z"/>
+</g>`;
+        let shore = "";
+        for (let i = 0; i < 58; i++) {
+          const x = random() * 366 - 41,
+            y = 219 + Math.sin(x * 0.019) * 4 + random() * 5,
+            r = 4 + random() * 14;
+          shore +=
+            '<g transform="translate(' +
+            x +
+            " " +
+            y +
+            ") scale(" +
+            r / 15 +
+            ')"><path fill="var(--stone)" d="M-15 0Q-10-15 1-12Q11-13 16 0Z"/><path fill="#231e36" opacity=".54" d="M-12 0L2-5L5-11Q11-10 16 0Z"/><path stroke="#ffcc80" opacity=".52" fill="none" d="M-12-5Q-7-13 2-12"/></g>';
+        }
+        for (let i = 0; i < 66; i++) {
+          const x = [20, 60, 104, 273, 307][i % 5] + random() * 29 - 14,
+            y = 182 + random() * 26;
+          shore +=
+            '<path stroke="var(--blade)" d="M' +
+            x +
+            " " +
+            y +
+            'l4 14"/><g fill="' +
+            (i % 3 ? "#ffc57c" : "#fff6ce") +
+            '">' +
+            circle(x, y, 1.6) +
+            circle(x + 2, y + 1, 1.3) +
+            circle(x, y + 2, 1.2) +
+            "</g>";
+        }
+        woods +=
+          '<g transform="translate(' + cabinX + " " + base + ") scale(" + unit + ')">' + shore + "</g>";
+        // A forked shoreline maple, with individual leaves along the crown.
+        let canopy =
+          '<g transform="scale(' +
+          w +
+          " " +
+          h +
+          ')"><path fill="var(--grass)" d="M1.07 0H.986Q.98 .125 .886 .186L.73 .218Q.85 .216 .925 .174L.979 .132Q.998 .34 .957 .46L.979 .56L.957 .64H1.08Z M1 .17Q.9 .2 .78 .118Q.88 .215 .974 .208Z"/></g>';
+        const crown = mobile ? 0.14 : 0.235;
+        for (let i = 0; i < 57; i++) {
+          const x = w * (0.69 + random() * 0.4),
+            y = h * crown * (random() - 0.32 + (x / w - 0.69) * 1.1);
+          const r = (mobile ? 14 : 30) + random() * (mobile ? 22 : 55);
+          const color = ["shade", "leaf", "lit"][i < 16 ? 0 : i < 45 ? 1 : 2];
+          canopy += '<g fill="var(--' + color + ')">' + circle(x, y, r * 0.74);
+          for (let j = 0; j < 18; j++) {
+            const angle = j * 2.4,
+              px = x + r * Math.sin(angle) * 0.78,
+              py = y + r * Math.cos(angle) * 0.7;
+            canopy +=
+              '<path transform="translate(' +
+              px +
+              " " +
+              py +
+              ") rotate(" +
+              j * 49 +
+              ") scale(" +
+              r / 42 +
+              ')" d="' +
+              leafShape +
+              '"/>';
+          }
+          canopy += "</g>";
+        }
+        for (let i = 0; i < (mobile ? 75 : 270); i++) {
+          const x = 0.72 + random() * 0.3,
+            y = random() * crown * (0.61 + (x - 0.72) * 1.4);
+          const color = ["shade", "lit", "leaf"][i % 3];
+          canopy +=
+            '<path opacity=".54" fill="var(--' +
+            color +
+            ')" transform="translate(' +
+            x * w +
+            " " +
+            y * h +
+            ") rotate(" +
+            random() * 360 +
+            ") scale(" +
+            (mobile ? 0.26 : 0.5) * (random() + 0.4) +
+            ')" d="' +
+            leafShape +
+            '"/>';
+        }
+        canopy +=
+          '<g transform="scale(' +
+          w +
+          " " +
+          h +
+          ')"><path fill="#351f29" d="M1 .39L.974 .26Q.965 .172 .85 .1L.737 .076L.847 .087L.783 .015L.885 .107L.936 .142L.91 .044L.924 .067L.966 .155L1 .089Z"/></g>';
+        for (let i = 0; i < 120; i++) {
+          const x = 0.712 + random() * 0.25,
+            y = 0.04 + random() * 0.08 + (x - 0.71) * 0.16;
+          canopy +=
+            '<path fill="var(--' +
+            ["leaf", "shade", "lit"][i % 3] +
+            ')" transform="translate(' +
+            x * w +
+            " " +
+            y * h +
+            ") rotate(" +
+            random() * 360 +
+            ") scale(" +
+            (mobile ? 0.25 : 0.65) * (random() + 0.48) +
+            ')" d="' +
+            leafShape +
+            '"/>';
+        }
+        // Keep the maple anchored to the right shore and clear of the last digit.
+        const spread = clamp((w - clockCenter - clockSize * 1.4) / (w * .37), .14, 1);
+        foreground.innerHTML = `<g transform="translate(${w * (1 - spread)} 0) scale(${spread} 1)">${canopy}</g>`;
+        scene.querySelectorAll("svg").forEach((el) => el.remove());
+        scene.insertAdjacentHTML("afterbegin", '<svg width="100%" height="100%">' + sky + "</svg>");
+        scene.insertAdjacentHTML(
+          "beforeend",
+          '<svg style="position:absolute;inset:0" width="100%" height="100%">' +
+            [mountains, hills, woods].join("") +
+            "</svg>",
+        );
+      }
+
+      const leafShape =
+        "M0 12L-3 6L-11 5L-8 2L-15-5L-8-4L-8-9L-3-5L0-16L4-6L9-9L8-4L15-6L10 2L12 5L3 6Z";
+      const maple = new Path2D(leafShape);
+      let cabinX,
+        unit,
+        bank,
+        water,
+        clock = 0,
+        cardBottom,
+        heading = 1,
+        bearing = 0,
+        turnTime = 0,
+        ducks = [],
+        waves = [];
+      function oval(x, y, rx, ry, color, outline = false) {
+        ctx.beginPath();
+        ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+        if (outline) {
+          ctx.strokeStyle = color;
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = color;
+          ctx.fill();
+        }
+      }
+      // Draw in cabin coordinates so reflections follow the bank during parallax.
+      function reflections(t) {
+        ctx.save();
+        ctx.translate(cabinX, bank);
+        ctx.scale(unit, unit);
+        const stroke = (x, y, width, height, color, alpha) => {
+          ctx.fillStyle = color;
+          ctx.globalAlpha = alpha;
+          ctx.beginPath();
+          ctx.moveTo(x - width, y);
+          ctx.lineTo(x + width * 0.48, y - height * 0.55);
+          ctx.lineTo(x + width, y);
+          ctx.lineTo(x - width * 0.32, y + height * 0.72);
+          ctx.fill();
+        };
+        // The inverted roof narrows toward its apex. Offset each slice with the waves.
+        for (let i = 0; i < 56; i++) {
+          const y = 9 + i * 3,
+            fade = (1 - i / 56) ** 1.35;
+          const sway = Math.sin(i * 1.4 + t) * 5 + Math.sin(i * 17 - t * 0.8) * (3 + i * 0.32);
+          const inset = Math.max(0, y - 86);
+          stroke(169 + sway, y, 175 - inset * 1.65, 6, "#11283d", fade * 0.63);
+          if (y < 96) {
+            stroke(116 + sway, y, 67, 5, "#c46e33", fade * (0.51 - 0.27 * mix));
+            stroke(249 + sway, y, 49, 4, "#814131", fade * 0.45);
+          }
+          if (i % 3 === 0)
+            stroke(
+              172 + sway * 3,
+              y + 1,
+              78 + 42 * Math.sin(i * 7),
+              1.8,
+              "#94e4dd",
+              fade * (0.48 - 0.39 * mix),
+            );
+        }
+        for (const [center, width, length] of [
+          [-9, 13, 89],
+          [119, 47, 158],
+          [233, 11, 72],
+          [273, 15, 119],
+        ]) {
+          ctx.globalAlpha = 0.23 + 0.54 * mix;
+          ctx.drawImage(halo, center - width * 2, 4, width * 4, length);
+          for (let i = 0; i < length * 0.52; i++) {
+            const f = i / (length * 0.52),
+              phase = i * 23 + center;
+            const y = 10 + length * f + Math.sin(phase * 3 + t) * 1.4;
+            const x =
+              center + Math.cos(phase) * width * 0.79 + Math.sin(i * 13 + t * 0.86) * (4 + f * 19);
+            const size = (0.56 + 0.4 * Math.sin(phase * 2 + t)) * (width * 0.86 + 7) * (1 - f * 0.54);
+            stroke(
+              x,
+              y,
+              size,
+              1.5 + Math.cos(phase) * 0.8 + mix * 1.4,
+              i % 4 ? "#ffae49" : "#fff2bd",
+              (1 - f) ** 1.3 * (0.54 + 0.43 * mix),
+            );
+          }
+        }
+        ctx.restore();
+      }
+      let birds,
+        lastChirp = -10,
+        litAt = -10;
+      function cabinPulse(t) {
+        const age = t - litAt;
+        if (age < 0 || age > 1.65) return;
+        ctx.save();
+        ctx.translate(cabinX, bank - 220 * unit);
+        ctx.scale(unit, unit);
+        ctx.globalCompositeOperation = "lighter";
+        ctx.globalAlpha = Math.sin(Math.PI * Math.min(1, age / 0.96)) * 0.82;
+        for (const [x, y, r] of [
+          [118, 140, 84],
+          [273, 139, 39],
+          [-9, 188, 36],
+        ]) {
+          ctx.drawImage(halo, x - r, y - r, r * 2, r * 2);
+        }
+        ctx.restore();
+      }
+      const coarse = matchMedia("(pointer: coarse)");
+      const fine = matchMedia("(pointer: fine)");
+      const tilt = { x: 0, y: 0, tx: 0, ty: 0, pad: 0 };
+      const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+      const canTilt = () => coarse.matches && !fine.matches && !paused;
+      const Orientation = window.DeviceOrientationEvent;
+      let asked = false,
+        granted = !!Orientation && !Orientation.requestPermission;
+      function orient(e) {
+        if (!canTilt() || !granted || !Number.isFinite(e.gamma) || !Number.isFinite(e.beta)) return;
+        tilt.tx = clamp(e.gamma * 0.38, -10, 10);
+        tilt.ty = clamp(e.beta * 0.26, -10, 10);
+      }
+      function clearTilt() {
+        Object.assign(tilt, { x: 0, y: 0, tx: 0, ty: 0, pad: 0 });
+        scene.style.transform = canvas.style.transform = foreground.style.transform = "";
+        syncTiltListener();
+      }
+      function syncTiltListener() {
+        removeEventListener("deviceorientation", orient);
+        if (canTilt() && granted) addEventListener("deviceorientation", orient);
+      }
+      async function enableTilt() {
+        if (!canTilt() || asked || typeof Orientation?.requestPermission !== "function") return;
+        asked = true;
+        try {
+          granted = (await Orientation.requestPermission()) === "granted";
+          syncTiltListener();
+        } catch {
+          /* Leave the illustration stationary when unavailable. */
+        }
+      }
+      // Reserve the speaker gesture for Web Audio. Ask for tilt on a later tap.
+      addEventListener("click", (event) => {
+        if (event.isTrusted && !sound.contains(event.target)) enableTilt();
+      }, { capture: true });
+      // A touch release can resume interrupted iOS audio when pointerdown could not.
+      addEventListener("touchend", (event) => {
+        if (event.isTrusted && enabled && !document.hidden && !sound.contains(event.target) &&
+            audio.state !== "running") resumeSound();
+      }, { passive: true });
+      coarse.addEventListener("change", clearTilt);
+      fine.addEventListener("change", clearTilt);
+      function updateTilt(dt) {
+        if (!canTilt() || !granted || (!tilt.tx && !tilt.ty && !tilt.pad)) return;
+        if (Math.abs(tilt.tx - tilt.x) + Math.abs(tilt.ty - tilt.y) + 11 - tilt.pad < 0.001) return;
+        const ease = 1 - 0.9 ** dt;
+        tilt.x += (tilt.tx - tilt.x) * ease;
+        tilt.y += (tilt.ty - tilt.y) * ease;
+        tilt.pad += (11 - tilt.pad) * ease;
+        // Overscan by at least the translation on each axis.
+        function transform(depth) {
+          return (
+            "translate(" +
+            tilt.x * depth +
+            "px," +
+            tilt.y * depth +
+            "px) scale(" +
+            (1 + (2 * tilt.pad * depth) / w) +
+            "," +
+            (1 + (2 * tilt.pad * depth) / h) +
+            ")"
+          );
+        }
+        scene.style.transform = canvas.style.transform = transform(1);
+        foreground.style.transform = transform(1.2);
+      }
+      function scenePoint(e) {
+        return {
+          x: w / 2 + (e.clientX - w / 2 - tilt.x) / (1 + (2 * tilt.pad) / w),
+          y: h / 2 + (e.clientY - h / 2 - tilt.y) / (1 + (2 * tilt.pad) / h),
+        };
+      }
+      // World coordinates in CSS pixels. The narrow channel curves below the cabin.
+      function channel(x) {
+        const small = w <= 960;
+        const edge = Math.abs((2 * x) / w - 1);
+        const bottom = h * (0.947 - 0.132 * edge ** 4);
+        const bend = clamp((x / w - 0.225) / 0.115, 0, 1);
+        const shore = bank + unit * 13 + Math.min(17, h * 0.022);
+        const top = small
+          ? water + h * 0.046 + Math.max(0, shore - water - h * 0.046) * bend * bend * (3 - 2 * bend)
+          : Math.max(h * 0.79, cardBottom + 29);
+        return { top: Math.min(top, bottom - 8), bottom };
+      }
+      function spawnDuck(i) {
+        const small = w <= 960;
+        const homeX = w * (small ? [0.12, 0.205, 0.286][i] : [0.126, 0.158, 0.194][i]);
+        const homeY = h * (small ? [0.817, 0.85, 0.841][i] : [0.832, 0.85, 0.823][i]);
+        const x = w * (small ? 0.36 + i * 0.125 : 0.375 + i * 0.065);
+        const { top, bottom } = channel(x);
+        return {
+          rest: +night(),
+          homeX,
+          homeY,
+          x: night() ? homeX : x,
+          y: night() ? homeY : top + (bottom - top) * (0.73 - i * 0.24),
+          vx: night() ? 0 : w * 0.042,
+          vy: 0,
+          bob: 0,
+          face: 1,
+          alert: 0,
+        };
+      }
+      function paddle(d, i, dt) {
+        const seconds = dt / 60;
+        const dx = d.x - (mouse?.x ?? 0),
+          dy = d.y - (mouse?.y ?? 0);
+        const distance = Math.hypot(dx, dy);
+        const proximity = mouse && mouse.y > water ? Math.max(0, 1 - distance / 170) : 0;
+        const small = w <= 960;
+        const speed = clamp(w * 0.047, 27, 76);
+        const separation = small ? Math.min(39, w * 0.1) : 72;
+        const left = w * (small ? 0.09 : 0.105),
+          right = w * (small ? 0.772 : 0.89);
+        const { top, bottom } = channel(d.x);
+        d.alert += (proximity - d.alert) * (1 - 0.9 ** dt);
+        d.bob *= 0.975 ** dt;
+        if (!dt) {
+          Object.assign(d, spawnDuck(i));
+          return;
+        }
+        if (night()) {
+          const home = channel(d.homeX);
+          const targetY = clamp(d.homeY, home.top, home.bottom);
+          const x = d.homeX - d.x, y = targetY - d.y;
+          const remaining = Math.hypot(x, y);
+          if (remaining < 0.25) {
+            d.x = d.homeX;
+            d.y = targetY;
+            d.vx = d.vy = 0;
+            d.rest = Math.min(1, d.rest + seconds * 2);
+            return;
+          }
+          d.rest = 0;
+          const rate = Math.min(speed / remaining, 2.4);
+          const turn = 1 - Math.exp(-seconds * 10);
+          d.vx += (x * rate - d.vx) * turn;
+          d.vy += (y * rate - d.vy) * turn;
+          const cap = Math.max(1, Math.hypot(d.vx, d.vy) / speed);
+          d.vx /= cap;
+          d.vy /= cap;
+        } else {
+          d.rest = Math.max(0, d.rest - seconds * 3);
+          let ax = 0,
+            ay = 0;
+          if (i === 2) {
+            const margin = Math.min(100, w * 0.13);
+            if (d.x < left + margin) heading = 1;
+            if (d.x > right - margin) heading = -1;
+            turnTime -= seconds;
+            if (turnTime <= 0) {
+              turnTime = 2.5 + random() * 4;
+              if (random() < 0.24) heading *= -1;
+              bearing = (random() - 0.5) * 1.65;
+            }
+            ax = (heading * speed * Math.cos(bearing) - d.vx) * 1.55;
+            ay = (speed * Math.sin(bearing) - d.vy) * 1.85;
+          } else {
+            const ahead = ducks[i + 1];
+            const gap = Math.hypot(ahead.x - d.x, ahead.y - d.y) || 1;
+            const pull = (gap - separation) * 5.4;
+            ax = ((ahead.x - d.x) / gap) * pull + (ahead.vx - d.vx) * 2.55;
+            ay = ((ahead.y - d.y) / gap) * pull + (ahead.vy - d.vy) * 2.55;
+          }
+          // Ease away from banks before the hard bounds, and separate on tight turns.
+          ay += (Math.max(0, top + 13 - d.y) - Math.max(0, d.y - bottom + 13)) * 6;
+          for (const other of ducks) {
+            if (other === d) continue;
+            const sx = d.x - other.x,
+              sy = d.y - other.y,
+              dist = Math.hypot(sx, sy) || 1;
+            const push = (Math.max(0, separation * 0.86 - dist) * 16) / dist;
+            ax += sx * push;
+            ay += sy * push;
+          }
+          const repel = proximity * speed * 13;
+          const free = 1 - proximity * 0.86;
+          d.vx += (ax * free + (repel * dx) / (distance || 1) - d.vx * proximity * 4) * seconds;
+          d.vy += (ay * free + (repel * dy) / (distance || 1) - d.vy * proximity * 4) * seconds;
+          const limit = speed * (1.5 + proximity * 1.6);
+          const ratio = Math.max(1, Math.hypot(d.vx, d.vy) / limit);
+          d.vx /= ratio;
+          d.vy /= ratio;
+        }
+        d.x = clamp(d.x + d.vx * seconds, left, right);
+        if (d.x === left || d.x === right) d.vx *= -0.35;
+        const bounds = channel(d.x);
+        d.y = clamp(d.y + d.vy * seconds, bounds.top, bounds.bottom);
+        if (d.y === bounds.top || d.y === bounds.bottom) d.vy *= 0.18;
+        if (Math.abs(d.vx) > 1.3) d.face = Math.sign(d.vx);
+      }
+      // Resolve overlapping bodies in screen space, including turns against a bank.
+      function swimTogether(dt) {
+        ducks.forEach((d, i) => paddle(d, i, dt));
+        const small = w <= 960;
+        const gap = small ? Math.min(29, w * 0.078) : 43;
+        for (let pass = 0; pass < 4; pass++) {
+          let touching = false;
+          for (let i = 0; i < ducks.length; i++)
+            for (let j = 0; j < i; j++) {
+              const a = ducks[i],
+                b = ducks[j];
+              const dx = a.x - b.x,
+                dy = (a.y - b.y) * 1.45;
+              const distance = Math.hypot(dx, dy);
+              if (distance >= gap) continue;
+              touching = true;
+              const push = (gap - distance) / 2;
+              const nx = distance ? dx / distance : 1,
+                ny = distance ? dy / distance : 0;
+              for (const d of [a, b]) {
+                const sign = d === a ? 1 : -1;
+                d.x = clamp(
+                  d.x + sign * nx * push,
+                  w * (small ? 0.09 : 0.105),
+                  w * (small ? 0.772 : 0.89),
+                );
+                const bounds = channel(d.x);
+                d.y = clamp(d.y + (sign * ny * push) / 1.45, bounds.top, bounds.bottom);
+              }
+            }
+          if (!touching) break;
+        }
+      }
+      let reedTime = -2, reedX = 0;
+      const reedTips = [];
+      function drawLife(dt) {
+        clock += dt / 60;
+        const t = clock,
+          small = w <= 960;
+        ctx.save();
+        reflections(t);
+        cabinPulse(t);
+        for (let j = 0; j < 32; j++) {
+          const age = (j / 32 + t * 0.23) % 1;
+          const since = t - litAt - age * 1.5;
+          const stoke = since >= 0 && since < 1.5 ? Math.sin((Math.PI * since) / 1.5) : 0;
+          if (!mix && !stoke) continue;
+          const x = cabinX + (219 + Math.sin(age * 10 + t * 0.39) * age * 21 - age * 22) * unit;
+          const y = bank - (222 + age * 96) * unit;
+          const r = (10 + age * 28 + stoke * 7) * unit;
+          ctx.globalAlpha = (mix * 0.17 + stoke * 0.31) * (1 - age);
+          ctx.drawImage(stoke > 0.1 ? warmSmoke : smoke, x - r, y - r, 2 * r, 2 * r);
+        }
+        ctx.restore();
+        ctx.save();
+        ctx.globalAlpha = 1 - mix;
+        for (let i = 0; i < birds.length; i++) {
+          const distant = i >= 4;
+          const slot = distant ? i - 4 : i;
+          const spacing = (small ? 17 : 34) * (distant ? 0.77 : 1);
+          const cycle = 1.25 * w;
+          const x =
+            ((w * 0.52 + t * (small ? 14 : 24) + (distant ? cycle / 2 : 0)) % cycle) -
+            w * 0.05 -
+            slot * spacing;
+          const y =
+            h * (distant ? (small ? 0.147 : 0.22) : small ? 0.091 : 0.13) +
+            Math.sin(slot * 2) * 11 +
+            Math.sin(t + i) * 3;
+          const bird = birds[i];
+          const proximity = mouse
+            ? Math.max(0, 1 - Math.hypot(mouse.x - x, mouse.y - y) / (small ? 72 : 135))
+            : 0;
+          bird.bank += (proximity - bird.bank) * (1 - 0.92 ** dt);
+          bird.beat += dt * bird.bank * 0.15;
+          if (enabled && mix < 0.1 && proximity > 0.54 && t - lastChirp > 4) {
+            play("bird");
+            lastChirp = t;
+          }
+          if (mix === 1) continue;
+          const flap = Math.sin(t * 4 + i + bird.beat) * 5 - 4;
+          ctx.save();
+          ctx.translate(x + bird.bank * 11, y - bird.bank * Math.min(y - 12, small ? 28 : 52));
+          ctx.rotate(-bird.bank * 0.34);
+          const scale = (small ? 0.64 : 1) * (distant ? 0.72 : 1);
+          ctx.scale(scale, scale);
+          if (distant) ctx.globalAlpha *= 0.72;
+          ctx.fillStyle = "#233345";
+          ctx.beginPath();
+          ctx.moveTo(-14, flap);
+          ctx.quadraticCurveTo(-5, flap - 2, 0, 0);
+          ctx.quadraticCurveTo(5, flap - 2, 14, flap);
+          ctx.quadraticCurveTo(6, flap + 1, 0, 4);
+          ctx.quadraticCurveTo(-6, flap + 1, -14, flap);
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.restore();
+        for (let j = 0; j < 53; j++) {
+          const x = ((j * 0.618 + t * 0.002) % 1) * w,
+            y = water + (h - water) * ((j * 0.377) % 1);
+          if (x > cabinX - 50 * unit && y < bank + 12 * unit) continue;
+          ctx.globalAlpha = 0.24 + 0.22 * Math.sin(t * 2 + j);
+          oval(x, y, 3 + (j % 12), 0.9, "#fff4d7");
+        }
+        ctx.globalAlpha = 1;
+        swimTogether(dt);
+        ducks.forEach((d, i) => {
+          const sleep = d.rest * d.rest * (3 - 2 * d.rest);
+          const breathe = sleep * (Math.sin(t * 1.7 + i) * 1.1 + d.alert * Math.sin(t * 6) * 1.5);
+          const bob = Math.sin(t * 13) * d.bob * (4 - 2 * sleep);
+          ctx.save();
+          ctx.translate(d.x, d.y + breathe + bob);
+          const size = (small ? Math.min(0.74, w / 490, h / 840) : 1.1) * (i === 2 ? 1.17 : 0.83);
+          const tuck = Math.max(0, (sleep - 0.8) * 5);
+          if (tuck > 0.9 && !paused && i === 2) {
+            const drift = (t * 0.45) % 1;
+            ctx.globalAlpha = 0.68 * Math.sin(Math.PI * drift);
+            ctx.fillStyle = "#fff4d7";
+            ctx.font = "italic 14px Georgia";
+            ctx.fillText("z", 6 + drift * 12, -18 - drift * 19);
+          }
+          ctx.scale(d.face * size, size);
+          ctx.globalAlpha = 0.6 + d.alert * 0.32 - sleep * 0.32;
+          oval(-4, 8, 24 + Math.sin(t * 2 + i + d.alert * 3) * 3 + d.alert * 6, 4, "#ffdf95", true);
+          if (d.alert > 0.05 && sleep < 0.8) {
+            ctx.globalAlpha = d.alert * 0.5;
+            oval(-12, 9, 30 + Math.sin(t * 6) * 4, 6, "#fff9d6", true);
+          }
+          ctx.globalAlpha =
+            (1 - sleep) * Math.min(0.92, Math.min(0.7, Math.hypot(d.vx, d.vy) / 65) + d.alert * 0.6);
+          ctx.strokeStyle = "#fff9d6";
+          ctx.beginPath();
+          ctx.moveTo(-45, 2);
+          ctx.lineTo(7, 7);
+          ctx.lineTo(-42, 17);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = "#fff0cc";
+          oval(0, 1, 17, 7, "#fff0cc");
+          oval(-4, 0, 10, 5, i === 2 ? "#975536" : "#cc9053");
+          const head = 12 - 7 * tuck,
+            level = -11 + 5 * tuck;
+          oval(head, level, 7, 7, i === 2 ? "#114537" : "#ffdd94");
+          if (tuck < 0.85) {
+            oval(head + 7, level + 1, 5, 2, "#ff921e");
+            oval(head + 2, level - 2, 1.3, 1.3, i === 2 ? "white" : "#15141b");
+          } else {
+            ctx.strokeStyle = i === 2 ? "#fff4dc" : "#432713";
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(head + 1, level - 2, 2.5, 0.3, Math.PI - 0.3);
+            ctx.stroke();
+          }
+          ctx.restore();
+        });
+        for (const wave of waves) {
+          wave.age += dt;
+          ctx.globalAlpha = Math.max(0, 1 - wave.age / 90);
+          for (const r of [wave.age, wave.age - 10, wave.age - 22])
+            if (r > 0) oval(wave.x, wave.y, r, r * 0.28, "#ffefcd", true);
+        }
+        waves = waves.filter((v) => v.age < 90);
+        ctx.globalAlpha = 1;
+        ctx.save();
+        const age = t - reedTime;
+        const gust = age < 1.3 ? Math.sin(age * 13) * Math.exp(-age * 2.7) : 0;
+        const reedColor = `rgb(${88 - 49 * mix} ${136 - 100 * mix} ${67 - 12 * mix})`;
+        for (let j = 0; j < w * 0.32; j++) {
+          const x = ((j * 0.618) % 1) * (w + 40) - 20,
+            edge = Math.abs(x / w - 0.5) * 2;
+          const len =
+            (0.024 + edge ** 4 * (small ? 0.117 : 0.185)) *
+            h *
+            (0.29 + Math.abs(Math.sin(j * 213.83) * Math.cos(j * 21.43)));
+          const local = gust * Math.max(0, 1 - Math.abs(x - reedX) / 100);
+          const bend = (Math.sin(t * 1.3 + x * 0.018) * 0.1 + (x < w / 2 ? 0.26 : -0.26) + local * 0.24) * len;
+          const tip = reedTips[j] ??= {};
+          tip.x = x;
+          tip.bend = bend;
+          tip.len = len;
+          ctx.fillStyle = j % 4 ? "#102c30" : reedColor;
+          ctx.beginPath();
+          ctx.moveTo(x - 4, h + 5);
+          ctx.quadraticCurveTo(x, h - len * 0.58, x + bend, h - len);
+          ctx.quadraticCurveTo(x + 6, h - len * 0.54, x + 4, h + 5);
+          ctx.fill();
+          if (j % 7 === 0 && edge > 0.7) oval(x + bend, h - len, 3, 11, "#874d31");
+        }
+        ctx.restore();
+      }
+
+      let transitionUntil = 0;
+      let mouse = null,
+        frame,
+        last,
+        mix = +night();
+      function mote(x, y, burst = false) {
+        const angle = random() * Math.PI * 2,
+          speed = burst ? 2 + random() * 5 : 0;
+        return {
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          angle,
+          leaf: random() < 0.17,
+          radius: 1 + random() * 1.7,
+          life: burst ? 100 : Infinity,
+        };
+      }
+      // Cache the soft firefly halo once instead of blurring every mote every frame.
+      const halo = document.createElement("canvas");
+      halo.width = halo.height = 32;
+      const glow = halo.getContext("2d");
+      const falloff = glow.createRadialGradient(16, 16, 0, 16, 16, 16);
+      falloff.addColorStop(0, "#ffa900aa");
+      falloff.addColorStop(0.38, "#ffa90036");
+      falloff.addColorStop(1, "#ffa90000");
+      glow.fillStyle = falloff;
+      glow.fillRect(0, 0, 32, 32);
+      function smokeSprite(color) {
+        const sprite = document.createElement("canvas");
+        sprite.width = sprite.height = 64;
+        const haze = sprite.getContext("2d"),
+          plume = haze.createRadialGradient(32, 32, 0, 32, 32, 32);
+        plume.addColorStop(0, color);
+        plume.addColorStop(1, color + "00");
+        haze.fillStyle = plume;
+        haze.fillRect(0, 0, 64, 64);
+        return sprite;
+      }
+      const smoke = smokeSprite("#ffe5cf"),
+        warmSmoke = smokeSprite("#ffc78a");
+      function paint(dt) {
+        ctx.clearRect(0, 0, w, h);
+        // Sample the same eased opacity, including interrupted and reversed transitions.
+        mix =
+          dt && performance.now() < transitionUntil
+            ? Number(getComputedStyle(document.getElementById("stars")).opacity)
+            : +night();
+        drawLife(dt);
+        const moteColor = `rgb(255 ${249 - 48 * mix} ${206 - 162 * mix})`;
+        for (const p of particles) {
+          p.angle += dt * 0.014;
+          if (mouse && dt && !p.falling) {
+            const dx = mouse.x - p.x,
+              dy = mouse.y - p.y,
+              d = Math.hypot(dx, dy);
+            if (d < 190) {
+              const force = (1 - d / 190) * dt * 0.009;
+              const pull = night() && !p.leaf ? 1 - 60 / (d + 1) : -1;
+              p.vx += (dx * pull - dy * mix * 0.68) * force;
+              p.vy += (dy * pull + dx * mix * 0.68) * force;
+            }
+          }
+          p.x += (p.vx + 0.35 * (1 - mix) + Math.cos(p.angle) * 0.29) * dt;
+          p.y += (p.vy + (p.falling ? 1.35 : -0.12) + Math.sin(p.angle) * 0.26) * dt;
+          if (p.falling && p.y > h + 10) p.life = 0;
+          p.vx *= 0.95 ** dt;
+          p.vy *= 0.95 ** dt;
+          p.life -= dt;
+          if (p.x > w + 12) p.x = -12;
+          if (p.x < -12) p.x = w + 12;
+          if (p.y < -12) p.y = h + 12;
+          if (p.y > h + 12) p.y = -12;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.angle);
+          ctx.globalAlpha = Math.min(1, p.life / 40) * (0.78 + 0.21 * Math.sin(3 * p.angle));
+          if (p.leaf) {
+            if (mix) {
+              ctx.save();
+              ctx.globalAlpha *= mix;
+              ctx.fillStyle = p.radius > 1.8 ? "#ec6b27" : "#bc3920";
+              ctx.scale(0.5 + 0.35 * Math.sin(p.angle * 3), 0.75);
+              ctx.fill(maple);
+              ctx.restore();
+            }
+            ctx.globalAlpha *= 1 - mix;
+            if (mix === 1) {
+              ctx.restore();
+              continue;
+            }
+          }
+          if (mix && !p.leaf) {
+            ctx.save();
+            ctx.globalAlpha *= mix;
+            ctx.drawImage(halo, -16, -16);
+            ctx.restore();
+          }
+
+          ctx.fillStyle = moteColor;
+          ctx.beginPath();
+          ctx.ellipse(
+            0,
+            0,
+            p.radius * (2.1 - 1.1 * mix),
+            p.radius * (0.66 + 0.34 * mix),
+            0,
+            0,
+            Math.PI * 2,
+          );
+          ctx.fill();
+          if (mix) {
+            ctx.globalAlpha *= mix;
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+        particles = particles.filter((p) => p.life > 0);
+      }
+      function animate(now) {
+        const dt = clamp((now - last) / 16.67, 0, 2);
+        last = now;
+        updateTilt(dt);
+        paint(dt);
+        frame = requestAnimationFrame(animate);
+      }
+      function startAnimation() {
+        last = performance.now();
+        frame = requestAnimationFrame(animate);
+      }
+      function setPaused(next) {
+        if (paused === next) return;
+        paused = next;
+        root.toggleAttribute("data-paused", paused);
+        syncTiltListener();
+        if (paused) {
+          cancelAnimationFrame(frame);
+          mouse = null;
+          tilt.tx = tilt.x;
+          tilt.ty = tilt.y;
+          card.style.removeProperty("--x");
+        } else startAnimation();
+      }
+
+      let resizeFrame = 0;
+      function setup() {
+        cancelAnimationFrame(frame);
+        w = innerWidth;
+        h = innerHeight;
+        const scale = Math.min(devicePixelRatio, 1.5);
+        canvas.width = w * scale;
+        canvas.height = h * scale;
+        ctx.scale(scale, scale);
+        mouse = null;
+        clearTilt();
+        reedTime = -2;
+        reedTips.length = 0;
+        clock = 0;
+        heading = 1;
+        turnTime = 0;
+        waves = [];
+        cardBottom = card.getBoundingClientRect().bottom;
+        birds = Array.from({ length: 7 }, () => ({ bank: 0, beat: 0 }));
+        litAt = lastChirp = -10;
+        landscape();
+        ducks = [0, 1, 2].map(spawnDuck);
+        particles = Array.from({ length: Math.min(90, Math.round(w / 14) + 18) }, () =>
+          mote(random() * w, random() * h),
+        );
+        paint(0);
+        if (!paused) startAnimation();
+      }
+      addEventListener("pointermove", (e) => {
+        if (paused) return;
+        mouse = scenePoint(e);
+      });
+      function reflect(e) {
+        if (paused || reduced.matches) return;
+        const rect = card.getBoundingClientRect();
+        card.style.setProperty("--x", e.clientX - rect.left + "px");
+        card.style.setProperty("--y", e.clientY - rect.top + "px");
+      }
+      card.addEventListener("pointermove", reflect);
+      card.addEventListener("pointerdown", reflect);
+      card.addEventListener("pointerleave", () => card.style.removeProperty("--x"));
+      document.addEventListener("pointerleave", () => {
+        mouse = null;
+        card.style.removeProperty("--x");
+      });
+      function hitsMaple(e) {
+        // Browser hit testing includes the foreground's independent tilt transform.
+        foreground.classList.add("probe");
+        try {
+          return foreground.contains(document.elementFromPoint(e.clientX, e.clientY));
+        } finally {
+          foreground.classList.remove("probe");
+        }
+      }
+      function shakeTree(point) {
+        rustle(false);
+        if (paused) return;
+        for (let i = 0; i < 8 && particles.length < 190; i++) {
+          const p = mote(point.x, point.y);
+          p.falling = p.leaf = true;
+          p.life = 165 + random() * 90;
+          p.vx = (random() - 0.72) * 6;
+          p.vy = random() * 2;
+          particles.push(p);
+        }
+      }
+      const hint = document.querySelector("#scene-hint");
+      addEventListener("pointerdown", (e) => {
+        if (card.contains(e.target) || sceneControls.contains(e.target)) return;
+        hint.classList.add("dismissed");
+        const point = scenePoint(e);
+        if (hitsMaple(e)) return shakeTree(point);
+        const height = h - point.y;
+        if (height < h * 0.28 && reedTips.some(({x, len, bend}) =>
+          height <= len + 9 && Math.abs(point.x - x - bend * (height / len) ** 2) < 10
+        )) {
+          rustle(true);
+          if (!paused) {
+            reedX = point.x;
+            reedTime = clock;
+          }
+          return;
+        }
+        const x = (point.x - cabinX) / unit;
+        const y = (point.y - bank) / unit + 220;
+        const house =
+          x >= 29 && x <= 313 && y >= Math.max(17, 114 - (x - 29), 114 - (313 - x) * 1.4) && y <= 202;
+        const chimney = x >= 202 && x <= 236 && y >= 0 && y <= 56;
+        if (house || chimney || Math.hypot(x + 9, y - 189) < 31) {
+          play("cabin");
+          if (!paused) litAt = clock;
+          return;
+        }
+        const lake = point.y > water && point.y < h * 0.97 && !(point.x > cabinX && point.y < bank);
+        if (lake) {
+          play("water");
+          if (ducks.some((d) => Math.hypot(point.x - d.x, point.y - d.y) < 42)) play("duck");
+        } else play(night() ? "firefly" : "bird");
+        if (paused) return;
+        if (lake) {
+          waves.push({ x: point.x, y: point.y, age: 0 });
+          if (waves.length > 12) waves.shift();
+          for (const d of ducks)
+            if (Math.hypot(point.x - d.x, point.y - d.y) < 120) {
+              d.bob = 1;
+            }
+          return;
+        }
+        for (let i = 0; i < 22 && particles.length < 190; i++)
+          particles.push(mote(point.x, point.y, true));
+      });
+      addEventListener("pointerup", (e) => {
+        if (e.pointerType === "touch") mouse = null;
+      });
+      addEventListener("resize", () => {
+        if (resizeFrame) return;
+        resizeFrame = requestAnimationFrame(() => {
+          resizeFrame = 0;
+          setup();
+        });
+      });
+      reduced.addEventListener("change", (event) => setPaused(event.matches));
+      syncSound();
+      syncToggle();
+      const time = document.querySelector("#local-time");
+      function updateTime() {
+        try {
+          const now = new Date();
+          const formatted = new Intl.DateTimeFormat("en-IN", {
+            timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+          }).format(now);
+          time.textContent = formatted;
+          time.dateTime = now.toISOString();
+        } catch {
+          time.textContent = "";
+          time.removeAttribute("datetime");
+        }
+        setTimeout(updateTime, 60000 - Date.now() % 60000);
+      }
+      updateTime();
+
+      const skills = document.querySelectorAll(".skills button");
+      const note = document.querySelector("#skill-note");
+      const projects = new Map([
+        ["Veyra", "https://veyra-4mu5.onrender.com/"],
+        ["real-time YOLOv8 computer vision models", "https://github.com/OMIZOOMI/edge-ai-white-box"],
+        ["macOS-inspired interactive developer portfolio", "https://omsawkare-portfolio.vercel.app/"],
+        ["cloud-native task services", "https://github.com/OMIZOOMI/cloud-native-task-api"],
+      ]);
+      for (const skill of skills) {
+        skill.onclick = () => {
+          const open = skill.getAttribute("aria-expanded") !== "true";
+          for (const button of skills) button.setAttribute("aria-expanded", open && button === skill);
+          if (open) {
+            const text = document.createElement("p");
+            let remaining = skill.dataset.note;
+            for (const [phrase, url] of projects) {
+              const start = remaining.indexOf(phrase);
+              if (start < 0) continue;
+              const link = document.createElement("a");
+              link.href = url;
+              link.target = "_blank";
+              link.rel = "noopener noreferrer";
+              link.textContent = phrase;
+              text.append(remaining.slice(0, start), link);
+              remaining = remaining.slice(start + phrase.length);
+            }
+            text.append(remaining);
+            note.firstElementChild.replaceChildren(text);
+          }
+          note.inert = !open;
+          note.setAttribute("aria-hidden", !open);
+        };
+      }
+      new ResizeObserver(() => {
+        cardBottom = card.getBoundingClientRect().bottom;
+      }).observe(card);
+
+      setup();
+    </script>
+  </body>
+</html>
